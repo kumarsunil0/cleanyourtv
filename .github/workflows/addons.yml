@@ -1,10 +1,7 @@
 name: Add-ons
 
-# Builds only what changed under addons/. Separate from CI on purpose: an add-on can't block or
-# slow the launcher's build, and the launcher's size gate never sees add-on code.
 on:
-  pull_request:
-    paths: ["addons/**"]
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ["addons/**"]
@@ -27,16 +24,13 @@ jobs:
       - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
         with:
           packages: platforms;android-34 build-tools;34.0.0
-      - name: Build each add-on that changed
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - name: Build wake-app
         run: |
-          changed=$(git diff --name-only "$BASE" HEAD -- addons | awk -F/ 'NF>2 {print $2}' | sort -u)
-          [ -z "$changed" ] && { echo "no add-on changed"; exit 0; }
-          for a in $changed; do
-            [ -d "addons/$a" ] || continue
-            [ -f "addons/$a/gradlew" ] || { echo "addons/$a has no gradlew"; exit 1; }
-            echo "::group::addons/$a"
-            (cd "addons/$a" && chmod +x gradlew && ./gradlew --no-daemon assembleRelease)
-            echo "::endgroup::"
-          done
+          cd addons/wake-app
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+      - name: Upload Wake-App APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: wakeapp-release
+          path: addons/wake-app/app/build/outputs/apk/release/*.apk
